@@ -189,6 +189,8 @@ struct QuotaWindow: Identifiable, Equatable, Sendable {
     let measuredAt: Date?
     let staleAfter: TimeInterval
     let isStandby: Bool
+    /// Number of decimal places to display for percentage values (0 = integer, e.g. "86%"; 2 = "86.42%").
+    let percentFractionDigits: Int
     /// Optional non-percentage display value (e.g. "$12.40" for prepaid API balance providers like DeepSeek).
     let displayValue: String?
     /// Explicit tone override when `displayValue` is used instead of percentage.
@@ -207,6 +209,7 @@ struct QuotaWindow: Identifiable, Equatable, Sendable {
         measuredAt: Date?,
         staleAfter: TimeInterval = 1800,
         isStandby: Bool = false,
+        percentFractionDigits: Int = 0,
         displayValue: String? = nil,
         explicitTone: MetricTone? = nil,
         detailTooltip: String? = nil,
@@ -220,6 +223,7 @@ struct QuotaWindow: Identifiable, Equatable, Sendable {
         self.measuredAt = measuredAt
         self.staleAfter = staleAfter
         self.isStandby = isStandby
+        self.percentFractionDigits = max(0, percentFractionDigits)
         self.displayValue = displayValue
         self.explicitTone = explicitTone
         self.detailTooltip = detailTooltip

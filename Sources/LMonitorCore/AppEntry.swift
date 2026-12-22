@@ -46,9 +46,9 @@ public enum LMonitorEntry {
             icon: .antigravity,
             availability: .ready,
             windows: [
-                QuotaWindow(id: "d-g5", label: "Gemini 5h", icon: .gemini, remainingPercent: 86, resetsAt: now.addingTimeInterval(2 * 3600 + 42 * 60), measuredAt: now),
-                QuotaWindow(id: "d-g7", label: "Gemini 7d", icon: .gemini, remainingPercent: 64, resetsAt: tomorrowReset, measuredAt: now),
-                QuotaWindow(id: "d-cg", label: "Claude & GPT", icon: .antigravity, remainingPercent: 100, resetsAt: now.addingTimeInterval(-60), measuredAt: now)
+                QuotaWindow(id: "d-g5", label: "Gemini 5h", icon: .gemini, remainingPercent: 86.42, resetsAt: now.addingTimeInterval(2 * 3600 + 42 * 60), measuredAt: now, percentFractionDigits: 2),
+                QuotaWindow(id: "d-g7", label: "Gemini 7d", icon: .gemini, remainingPercent: 64.15, resetsAt: tomorrowReset, measuredAt: now, percentFractionDigits: 2),
+                QuotaWindow(id: "d-cg", label: "Claude & GPT", icon: .antigravity, remainingPercent: 100, resetsAt: now.addingTimeInterval(-60), measuredAt: now, percentFractionDigits: 2)
             ],
             measuredAt: now
         )

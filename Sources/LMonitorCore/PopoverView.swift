@@ -108,7 +108,7 @@ struct QuotaWindowRow: View {
         let stale = window.isStale(now: now)
         let tone = window.tone(now: now)
         let summary = Self.timerText(for: window, now: now)
-        let value = valueText(resetPassed: resetPassed, stale: stale)
+        let value = Self.valueText(for: window, now: now)
 
         let rowContent = HStack(alignment: .center, spacing: UIMetrics.iconGap) {
             BrandIconView(kind: window.icon)
@@ -205,7 +205,9 @@ struct QuotaWindowRow: View {
         return TimeFormatting.resetSummary(window.resetsAt, now: now, calendar: calendar, language: language)
     }
 
-    private func valueText(resetPassed: Bool, stale: Bool) -> String {
+    static func valueText(for window: QuotaWindow, now: Date) -> String {
+        let resetPassed = window.isResetPassed(now: now)
+        let stale = window.isStale(now: now)
         if let display = window.displayValue {
             if stale {
                 if let age = TimeFormatting.age(window.measuredAt, now: now) {
@@ -223,6 +225,9 @@ struct QuotaWindowRow: View {
             return L10n.noData
         }
         guard let pct = window.remainingPercent else { return L10n.noData }
+        if window.percentFractionDigits > 0 {
+            return String(format: "%.\(window.percentFractionDigits)f%%", locale: Locale(identifier: "en_US_POSIX"), pct)
+        }
         return "\(Int(pct.rounded()))%"
     }
 

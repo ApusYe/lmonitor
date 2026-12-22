@@ -480,7 +480,8 @@ enum AntigravityProvider {
                         remainingPercent: pct,
                         resetsAt: DateParsers.parseISO8601(b.reset_time),
                         measuredAt: now,
-                        staleAfter: 1800
+                        staleAfter: 1800,
+                        percentFractionDigits: 2
                     ))
                 }
                 if let b = weekly {
@@ -492,7 +493,8 @@ enum AntigravityProvider {
                         remainingPercent: pct,
                         resetsAt: DateParsers.parseISO8601(b.reset_time),
                         measuredAt: now,
-                        staleAfter: 1800
+                        staleAfter: 1800,
+                        percentFractionDigits: 2
                     ))
                 }
             } else {
@@ -516,7 +518,8 @@ enum AntigravityProvider {
                         remainingPercent: pct,
                         resetsAt: DateParsers.parseISO8601(b.reset_time),
                         measuredAt: now,
-                        staleAfter: 1800
+                        staleAfter: 1800,
+                        percentFractionDigits: 2
                     ))
                 }
             }

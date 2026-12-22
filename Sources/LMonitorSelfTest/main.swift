@@ -181,6 +181,12 @@ checkEqual(agySnap.availability, .ready, "agy parse ready")
 checkEqual(agySnap.windows.count, 4, "agy produces 4 windows")
 checkEqual(agySnap.windows.first(where: { $0.label == "Claude & GPT" })?.remainingPercent, 72.0, "agy ignores expired bucket when active bucket exists")
 checkEqual(agySnap.windows.first(where: { $0.label == "Partner Model" })?.remainingPercent, 50.0, "agy preserves custom group name")
+checkEqual(agySnap.windows.first(where: { $0.label == "Gemini 5h" })?.percentFractionDigits, 2, "agy uses 2 decimal places")
+
+let agyPrecise = QuotaWindow(id: "p-agy", label: "Gemini 5h", icon: .gemini, remainingPercent: 89.229822, resetsAt: sameDayReset, measuredAt: refNow, percentFractionDigits: 2)
+checkEqual(QuotaWindowRow.valueText(for: agyPrecise, now: refNow), "89.23%", "agy formats percentage to 2 decimals")
+let codexInt = QuotaWindow(id: "p-cdx", label: "Codex 5h", icon: .openai, remainingPercent: 85.0, resetsAt: sameDayReset, measuredAt: refNow)
+checkEqual(QuotaWindowRow.valueText(for: codexInt, now: refNow), "85%", "codex keeps integer percentage")
 
 // 5. Codex label formatting, window builder, and ordinaryUsageAllowed == false
 checkEqual(CodexProvider.formatWindowLabel(minutes: 10080), "Codex 7d", "codex 7d label")
