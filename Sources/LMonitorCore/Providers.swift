@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import Security
 
 // MARK: - Subprocess Execution Helper (Deadlock-Free, Safe Teardown, Filtered Env)
 
@@ -937,6 +938,8 @@ enum ClaudeProvider {
 
 enum DeepSeekProvider {
     static let usageURL = URL(string: "https://platform.deepseek.com/usage")!
+    static let keychainService = "AskAIChat"
+    static let keychainAccount = "api-key-deepseek"
 
     struct BalanceResponse: Decodable {
         let is_available: Bool?
@@ -952,35 +955,86 @@ enum DeepSeekProvider {
 
     enum KeyResolution: Equatable {
         case key(String)
-        case insecureFile
+        case keychainDenied
         case missing
     }
 
     private static let lock = NSLock()
     private static var retryAfter: Date = .distantPast
+    private static var cachedKey: String? = nil
+    private static var deniedUntilManualReset: Bool = false
 
-    static func resolveAPIKey(tokensPath: String = ConfigPaths.tokensEnvPath) -> KeyResolution {
-        switch ConfigPaths.readTokensEnvValidated(path: tokensPath) {
-        case .insecurePermissions:
-            return .insecureFile
-        case .loaded(let tokens):
-            if let fromFile = tokens["DEEPSEEK_API_KEY"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !fromFile.isEmpty {
-                return .key(fromFile)
+    static func resetKeychainDenial() {
+        lock.withLock {
+            deniedUntilManualReset = false
+            cachedKey = nil
+        }
+    }
+
+    /// Non-prompting Keychain metadata check to see whether the generic password item exists.
+    static func hasKeychainItem(service: String = keychainService, account: String = keychainAccount) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        return status == errSecSuccess
+    }
+
+    static func readKeychainSecret(service: String = keychainService, account: String = keychainAccount) -> KeyResolution {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        switch status {
+        case errSecSuccess:
+            guard let data = item as? Data,
+                  let secret = String(data: data, encoding: .utf8)?
+                      .trimmingCharacters(in: .whitespacesAndNewlines),
+                  !secret.isEmpty else {
+                return .missing
             }
-        case .missing:
-            break
+            return .key(secret)
+        case errSecItemNotFound:
+            return .missing
+        default:
+            return .keychainDenied
         }
-        if let fromEnv = ProcessInfo.processInfo.environment["DEEPSEEK_API_KEY"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !fromEnv.isEmpty {
-            return .key(fromEnv)
+    }
+
+    static func resolveAPIKey(reader: () -> KeyResolution = { readKeychainSecret() }) -> KeyResolution {
+        let cached: KeyResolution? = lock.withLock {
+            if let cachedKey { return .key(cachedKey) }
+            if deniedUntilManualReset { return .keychainDenied }
+            return nil
         }
-        return .missing
+        if let cached { return cached }
+
+        let result = reader()
+        lock.withLock {
+            switch result {
+            case .key(let k):
+                cachedKey = k
+                deniedUntilManualReset = false
+            case .keychainDenied:
+                deniedUntilManualReset = true
+            case .missing:
+                cachedKey = nil
+            }
+        }
+        return result
     }
 
     static var isConfigured: Bool {
-        if case .missing = resolveAPIKey() { return false }
-        return true
+        hasKeychainItem()
     }
 
     static func fetch() async -> AIProviderSnapshot {
@@ -990,8 +1044,8 @@ enum DeepSeekProvider {
         case .missing:
             snap.availability = .hidden
             return snap
-        case .insecureFile:
-            snap.availability = .error(L10n.insecureTokenFile)
+        case .keychainDenied:
+            snap.availability = .error(L10n.keychainDenied)
             return snap
         case .key(let k):
             apiKey = k
@@ -1031,6 +1085,7 @@ enum DeepSeekProvider {
                 return snap
             }
             if http.statusCode == 401 || http.statusCode == 403 {
+                lock.withLock { cachedKey = nil }
                 snap.availability = .error(L10n.invalidKey)
                 return snap
             }

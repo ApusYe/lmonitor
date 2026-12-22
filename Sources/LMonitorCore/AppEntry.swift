@@ -65,17 +65,6 @@ public enum LMonitorEntry {
             ],
             measuredAt: now
         )
-        store.claude = AIProviderSnapshot(
-            id: "claude",
-            title: "Claude",
-            icon: .claude,
-            availability: .ready,
-            windows: [
-                QuotaWindow(id: "d-c5", label: "Claude 5h", icon: .claude, remainingPercent: 78, resetsAt: now.addingTimeInterval(3 * 3600 + 15 * 60), measuredAt: now),
-                QuotaWindow(id: "d-c7", label: "Claude 7d", icon: .claude, remainingPercent: 91, resetsAt: now.addingTimeInterval(6 * 86400 + 14 * 3600), measuredAt: now)
-            ],
-            measuredAt: now
-        )
         store.deepseek = AIProviderSnapshot(
             id: "deepseek",
             title: "DeepSeek",
@@ -117,15 +106,13 @@ public enum LMonitorEntry {
             async let cl = EgressProber.probeClaude()
             async let agy = AntigravityProvider.fetch()
             async let cdx = CodexProvider.fetch()
-            async let cla = ClaudeProvider.fetch()
             async let ds = DeepSeekProvider.fetch()
 
-            let (c1, c2, a, cx, clSnap, dsSnap) = await (chat, cl, agy, cdx, cla, ds)
+            let (c1, c2, a, cx, dsSnap) = await (chat, cl, agy, cdx, ds)
             let now = Date()
             store.egress = EgressSnapshot(chatGPT: c1, claude: c2, measuredAt: now, routeEpoch: 1)
             store.antigravity = a
             store.codex = cx
-            store.claude = clSnap
             store.deepseek = dsSnap
             store.lastRefreshAt = now
 

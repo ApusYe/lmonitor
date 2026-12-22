@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 enum VPNState: Equatable, Sendable {
     case on(Set<String>)
@@ -30,6 +31,68 @@ struct Country: Equatable, Hashable, Sendable {
             return nil
         }
         self.code = trimmed
+    }
+
+    private static let renderabilityLock = NSLock()
+    private static var renderabilityCache: [String: Bool] = [:]
+
+    /// Detects whether Apple Color Emoji actually renders a color flag glyph for this code
+    /// (e.g., CN-region macOS replaces certain flags with a monochrome crossed box).
+    var hasRenderableFlag: Bool {
+        Self.renderabilityLock.lock()
+        if let cached = Self.renderabilityCache[code] {
+            Self.renderabilityLock.unlock()
+            return cached
+        }
+        Self.renderabilityLock.unlock()
+
+        let rendered = Self.probeFlagHasColor(flag)
+        Self.renderabilityLock.lock()
+        Self.renderabilityCache[code] = rendered
+        Self.renderabilityLock.unlock()
+        return rendered
+    }
+
+    var renderableFlag: String? {
+        hasRenderableFlag ? flag : nil
+    }
+
+    var menuBarSymbol: String {
+        renderableFlag ?? code
+    }
+
+    private static func probeFlagHasColor(_ text: String) -> Bool {
+        let side = 24
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: side,
+            pixelsHigh: side,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else {
+            return true
+        }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 16)]).draw(at: .zero)
+        NSGraphicsContext.restoreGraphicsState()
+
+        for y in 0..<side {
+            for x in 0..<side {
+                guard let c = rep.colorAt(x: x, y: y), c.alphaComponent > 0.1 else { continue }
+                let maxC = max(c.redComponent, c.greenComponent, c.blueComponent)
+                let minC = min(c.redComponent, c.greenComponent, c.blueComponent)
+                if maxC - minC > 0.08 {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     var flag: String {
@@ -96,7 +159,7 @@ struct EgressSnapshot: Equatable, Sendable {
         let c1 = chatGPT.country
         let c2 = claude.country
         let list: [Country?] = (c1 == c2) ? [c1] : [c1, c2]
-        return list.compactMap { $0?.flag }.joined(separator: " ")
+        return list.compactMap { $0?.menuBarSymbol }.joined(separator: " ")
     }
 
     var isChecking: Bool {

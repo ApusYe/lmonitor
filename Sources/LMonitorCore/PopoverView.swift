@@ -139,7 +139,7 @@ struct PopoverView: View {
 
         switch (c1, c2) {
         case (.resolved(let a), .resolved(let b)) where a == b:
-            flag = a.flag
+            flag = a.renderableFlag
             headline = a.localizedName
             if store.vpnState.isOn {
                 subtitle = isStale ? TimeFormatting.age(store.egress.measuredAt, now: now) : nil
@@ -149,13 +149,13 @@ struct PopoverView: View {
         case (.resolved(let a), .resolved(let b)):
             flag = nil
             headline = store.vpnState.isOn ? L10n.splitRoutes : L10n.vpnOff
-            subtitle = "ChatGPT \(a.flag), Claude \(b.flag)"
+            subtitle = "ChatGPT \(a.menuBarSymbol), Claude \(b.menuBarSymbol)"
         case (.checking, _), (_, .checking):
             flag = nil
             headline = store.vpnState.title
             subtitle = L10n.checkingRoute
         case (.resolved(let a), .rateLimited), (.rateLimited, .resolved(let a)):
-            flag = a.flag
+            flag = a.renderableFlag
             headline = a.localizedName
             subtitle = store.vpnState.isOn ? nil : L10n.vpnOff
         case (.rateLimited, _), (_, .rateLimited):
@@ -164,12 +164,12 @@ struct PopoverView: View {
             subtitle = L10n.rateLimitedRetry
             subtitleColor = SemanticColors.warning
         case (.resolved(let a), .unavailable(let err)):
-            flag = a.flag
+            flag = a.renderableFlag
             headline = a.localizedName
             subtitle = "Claude: \(err.lowercased())"
             subtitleColor = SemanticColors.warning
         case (.unavailable(let err), .resolved(let b)):
-            flag = b.flag
+            flag = b.renderableFlag
             headline = b.localizedName
             subtitle = "ChatGPT: \(err.lowercased())"
             subtitleColor = SemanticColors.warning

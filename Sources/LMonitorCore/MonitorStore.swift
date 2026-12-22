@@ -18,7 +18,12 @@ final class MonitorStore: ObservableObject {
         icon: .openai,
         availability: CodexProvider.isInstalled ? .loading : .hidden
     )
-    @Published var claude: AIProviderSnapshot = ClaudeProvider.readCache()
+    @Published var claude: AIProviderSnapshot = AIProviderSnapshot(
+        id: "claude",
+        title: "Claude",
+        icon: .claude,
+        availability: .hidden
+    )
     @Published var deepseek: AIProviderSnapshot = AIProviderSnapshot(
         id: "deepseek",
         title: "DeepSeek",
@@ -87,7 +92,7 @@ final class MonitorStore: ObservableObject {
     }
 
     var visibleProviders: [AIProviderSnapshot] {
-        [antigravity, codex, claude, deepseek].filter(\.isVisible)
+        [antigravity, codex, deepseek].filter(\.isVisible)
     }
 
     func setHover(id: String, hovering: Bool) {
@@ -100,7 +105,6 @@ final class MonitorStore: ObservableObject {
 
     func start() {
         refreshVPNState(routeChanged: true, forceProbe: true)
-        refreshClaudeCache()
         refreshTelemetry(force: true)
 
         pathMonitor.pathUpdateHandler = { [weak self] path in
@@ -129,12 +133,11 @@ final class MonitorStore: ObservableObject {
             }
         }
 
-        // Keep menu bar alert/warning pip and Claude statusLine cache synchronized with time.
+        // Keep menu bar alert/warning pip synchronized with time.
         statusBarTickTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
                 guard !Task.isCancelled, let self else { break }
-                self.refreshClaudeCache()
                 self.onStatusBarNeedsUpdate?()
             }
         }
@@ -184,7 +187,6 @@ final class MonitorStore: ObservableObject {
     func handlePopoverOpen() {
         isPopoverOpen = true
         refreshVPNState(routeChanged: false, forceProbe: shouldProbeEgressOnOpen())
-        refreshClaudeCache()
         if Date().timeIntervalSince(lastTelemetryRefresh) > 60 {
             refreshTelemetry(force: false)
         }
@@ -196,8 +198,8 @@ final class MonitorStore: ObservableObject {
     }
 
     func manualRefresh() {
+        DeepSeekProvider.resetKeychainDenial()
         refreshVPNState(routeChanged: false, forceProbe: true)
-        refreshClaudeCache()
         refreshTelemetry(force: true)
     }
 
@@ -382,7 +384,6 @@ final class MonitorStore: ObservableObject {
             await withTaskGroup(of: ProviderUpdate.self) { group in
                 group.addTask { .antigravity(await AntigravityProvider.fetch()) }
                 group.addTask { .codex(await CodexProvider.fetch()) }
-                group.addTask { .claude(await ClaudeProvider.fetch()) }
                 group.addTask { .deepseek(await DeepSeekProvider.fetch()) }
 
                 for await update in group {
@@ -396,8 +397,8 @@ final class MonitorStore: ObservableObject {
                         if !Self.shouldPreserve(existing: self.codex, incoming: snap, force: force) {
                             self.codex = snap
                         }
-                    case .claude(let snap):
-                        self.claude = snap
+                    case .claude:
+                        break
                     case .deepseek(let snap):
                         if !Self.shouldPreserve(existing: self.deepseek, incoming: snap, force: force) {
                             self.deepseek = snap

@@ -234,14 +234,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         egressItem.state = store.checkEgressEnabled ? .on : .off
         menu.addItem(egressItem)
 
-        let configItem = NSMenuItem(title: L10n.menuOpenConfig, action: #selector(menuOpenConfig), keyEquivalent: "")
-        configItem.target = self
-        menu.addItem(configItem)
-
         menu.addItem(.separator())
 
         let links: [(String, String)] = [
-            (L10n.menuClaudeUsage, "https://claude.ai/settings/usage"),
             (L10n.menuCodexUsage, "https://chatgpt.com/codex/settings/usage"),
             (L10n.menuDeepSeekUsage, "https://platform.deepseek.com/usage")
         ]
@@ -304,8 +299,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             button.attributedTitle = NSAttributedString(string: "")
             button.imagePosition = .imageOnly
         } else {
+            let isPureASCII = displayFlags.unicodeScalars.allSatisfy { $0.isASCII }
+            let font = isPureASCII
+                ? NSFont.systemFont(ofSize: 11.5, weight: .medium)
+                : NSFont.systemFont(ofSize: 13)
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 13),
+                .font: font,
                 .foregroundColor: dimmedFlags ? NSColor.labelColor.withAlphaComponent(0.4) : NSColor.labelColor
             ]
             button.attributedTitle = NSAttributedString(string: displayFlags, attributes: attrs)
@@ -315,8 +314,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let now = Date()
         var tooltipLines = [store.vpnState.title]
         if store.checkEgressEnabled {
-            if let c = store.egress.chatGPT.country { tooltipLines.append("ChatGPT: \(c.flag) \(c.code)") }
-            if let c = store.egress.claude.country { tooltipLines.append("Claude: \(c.flag) \(c.code)") }
+            if let c = store.egress.chatGPT.country {
+                let label = c.renderableFlag.map { "\($0) \(c.code)" } ?? c.code
+                tooltipLines.append("ChatGPT: \(label)")
+            }
+            if let c = store.egress.claude.country {
+                let label = c.renderableFlag.map { "\($0) \(c.code)" } ?? c.code
+                tooltipLines.append("Claude: \(label)")
+            }
         }
         if store.hasAlertCondition(now: now) {
             tooltipLines.append(L10n.alertSuffix)

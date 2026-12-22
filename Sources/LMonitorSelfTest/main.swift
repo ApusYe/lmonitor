@@ -26,6 +26,10 @@ let now = Date(timeIntervalSince1970: 1_800_000_000)
 // 1. Country & trace parser
 checkEqual(Country(rawCode: "us")?.code, "US", "country uppercase")
 checkEqual(Country(rawCode: "US")?.flag, "🇺🇸", "US flag")
+checkEqual(Country(rawCode: "US")?.renderableFlag, "🇺🇸", "US flag is renderable")
+checkEqual(Country(rawCode: "US")?.menuBarSymbol, "🇺🇸", "US menuBarSymbol uses flag")
+check(Country(rawCode: "XX")?.renderableFlag == nil, "invalid flag falls back to nil renderableFlag")
+checkEqual(Country(rawCode: "XX")?.menuBarSymbol, "XX", "invalid flag menuBarSymbol falls back to ISO code")
 checkEqual(Country(rawCode: "DE")?.flag, "🇩🇪", "DE flag")
 check(Country(rawCode: "USA") == nil, "reject 3-letter country")
 check(Country(rawCode: "12") == nil, "reject numeric country")
@@ -254,6 +258,32 @@ if case .error = dsSnap6.availability {
 
 let hugeFormatted = DeepSeekProvider.formatBalance(amount: 1e18, currency: "USD")
 check(hugeFormatted.hasPrefix("$"), "huge balance formats without trapping (\(hugeFormatted))")
+
+// 7b. DeepSeek Keychain key resolution caching & denial backoff
+DeepSeekProvider.resetKeychainDenial()
+var keychainCalls = 0
+checkEqual(DeepSeekProvider.resolveAPIKey(reader: {
+    keychainCalls += 1
+    return .key("sk-test-cached")
+}), .key("sk-test-cached"), "deepseek resolves key from keychain reader")
+checkEqual(DeepSeekProvider.resolveAPIKey(reader: {
+    keychainCalls += 1
+    return .key("sk-should-not-call")
+}), .key("sk-test-cached"), "deepseek caches keychain secret in memory")
+checkEqual(keychainCalls, 1, "keychain reader called once when cached")
+
+DeepSeekProvider.resetKeychainDenial()
+keychainCalls = 0
+checkEqual(DeepSeekProvider.resolveAPIKey(reader: {
+    keychainCalls += 1
+    return .keychainDenied
+}), .keychainDenied, "deepseek reports keychain denied")
+checkEqual(DeepSeekProvider.resolveAPIKey(reader: {
+    keychainCalls += 1
+    return .key("sk-should-not-prompt-again")
+}), .keychainDenied, "deepseek does not re-prompt keychain after denial until manual reset")
+checkEqual(keychainCalls, 1, "denied keychain reader not spammed")
+DeepSeekProvider.resetKeychainDenial()
 
 // 8. Token file permission validation + child env filtering
 let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("lmonitor-sec-\(UUID().uuidString)")
