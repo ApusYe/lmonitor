@@ -1140,7 +1140,7 @@ enum DeepSeekProvider {
             ?? validEntries.first(where: { $0.total > 0 })
             ?? validEntries.first!
 
-        let lowThreshold: Double = (primary.currency == "CNY") ? 35.0 : 5.0
+        let lowThreshold: Double = 5.0
         let tone: MetricTone
         if !isAvailable || primary.total <= 0 {
             tone = .critical

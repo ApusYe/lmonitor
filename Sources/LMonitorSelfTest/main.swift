@@ -229,6 +229,19 @@ let dsCNY = """
 """.data(using: .utf8)!
 let dsSnap3 = DeepSeekProvider.parse(data: dsCNY, now: now)
 checkEqual(dsSnap3.windows.first?.displayValue, "¥110", "deepseek CNY >=100 integer format")
+checkEqual(dsSnap3.windows.first?.tone(now: now), .healthy, "deepseek ¥110 healthy")
+
+let dsCNYAtThreshold = """
+{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"5.00","granted_balance":"0.00","topped_up_balance":"5.00"}]}
+""".data(using: .utf8)!
+let dsSnap3b = DeepSeekProvider.parse(data: dsCNYAtThreshold, now: now)
+checkEqual(dsSnap3b.windows.first?.tone(now: now), .healthy, "deepseek ¥5.00 healthy")
+
+let dsCNYLow = """
+{"is_available":true,"balance_infos":[{"currency":"CNY","total_balance":"4.99","granted_balance":"0.00","topped_up_balance":"4.99"}]}
+""".data(using: .utf8)!
+let dsSnap3c = DeepSeekProvider.parse(data: dsCNYLow, now: now)
+checkEqual(dsSnap3c.windows.first?.tone(now: now), .warning, "deepseek <¥5 -> warning")
 
 let dsEmpty = """
 {"is_available":false,"balance_infos":[{"currency":"USD","total_balance":"0.00","granted_balance":"0.00","topped_up_balance":"0.00"}]}
