@@ -116,6 +116,29 @@ checkEqual(L10n.language(override: nil, preferredLanguages: ["zh-Hans-CN", "en-U
 checkEqual(L10n.language(override: "", preferredLanguages: ["ru-RU"]), .ru, "preferredLanguages ru detection")
 checkEqual(L10n.language(override: nil, preferredLanguages: ["ja-JP"]), .en, "preferredLanguages fallback en")
 
+// 3c. QuotaWindowRow timerText & tooltipText behavior (active, balance mode, expired, stale, combined detail)
+let activeRow = QuotaWindow(id: "r-act", label: "Gemini 5h", icon: .gemini, remainingPercent: 80, resetsAt: sameDayReset, measuredAt: refNow)
+checkEqual(QuotaWindowRow.timerText(for: activeRow, now: refNow, calendar: utc8Cal, language: .zh), "2h 42m · 今天 18:30", "active row timerText")
+checkEqual(QuotaWindowRow.tooltipText(for: activeRow, now: refNow, calendar: utc8Cal, language: .zh), "重置时间：2026-12-22 18:30 (GMT+8)", "active row tooltipText")
+
+let balanceWithReset = QuotaWindow(id: "r-ds", label: "DeepSeek", icon: .deepseek, remainingPercent: nil, resetsAt: sameDayReset, measuredAt: refNow, displayValue: "$14.80", explicitTone: .healthy, detailTooltip: "DeepSeek API balance: $14.80")
+check(QuotaWindowRow.timerText(for: balanceWithReset, now: refNow, calendar: utc8Cal, language: .zh) == nil, "balance mode never shows reset timer")
+checkEqual(QuotaWindowRow.tooltipText(for: balanceWithReset, now: refNow, calendar: utc8Cal, language: .zh), "DeepSeek API balance: $14.80", "balance mode preserves detail tooltip without reset time")
+
+let balanceNoDetail = QuotaWindow(id: "r-ds2", label: "DeepSeek", icon: .deepseek, remainingPercent: nil, resetsAt: sameDayReset, measuredAt: refNow, displayValue: "$14.80", explicitTone: .healthy)
+checkEqual(QuotaWindowRow.tooltipText(for: balanceNoDetail, now: refNow, calendar: utc8Cal, language: .zh), "", "balance mode never fabricates reset tooltip")
+
+let expiredRow = QuotaWindow(id: "r-exp", label: "Claude 5h", icon: .claude, remainingPercent: 10, resetsAt: refNow.addingTimeInterval(-60), measuredAt: refNow)
+check(QuotaWindowRow.timerText(for: expiredRow, now: refNow, calendar: utc8Cal, language: .zh) == nil, "expired row hides timerText")
+checkEqual(QuotaWindowRow.tooltipText(for: expiredRow, now: refNow, calendar: utc8Cal, language: .zh), L10n.standbyTooltip, "expired row shows standby tooltip")
+
+let staleRow = QuotaWindow(id: "r-stale", label: "Codex 7d", icon: .openai, remainingPercent: 50, resetsAt: laterReset, measuredAt: refNow.addingTimeInterval(-3600), staleAfter: 1800)
+check(QuotaWindowRow.timerText(for: staleRow, now: refNow, calendar: utc8Cal, language: .zh) == nil, "stale row hides timerText")
+checkEqual(QuotaWindowRow.tooltipText(for: staleRow, now: refNow, calendar: utc8Cal, language: .zh), L10n.snapshotTooltip("1h"), "stale row shows snapshot tooltip")
+
+let blockedRow = QuotaWindow(id: "r-blk", label: "Codex 7d", icon: .openai, remainingPercent: 50, resetsAt: laterReset, measuredAt: refNow, explicitTone: .critical, detailTooltip: "Usage blocked")
+checkEqual(QuotaWindowRow.tooltipText(for: blockedRow, now: refNow, calendar: utc8Cal, language: .en), "Usage blocked\nResets at: 2026-12-26 18:30 (GMT+8)", "detail tooltip combines with reset tooltip")
+
 // 4. Antigravity parser (binding min-bucket ignores expired/null, preserves custom group name)
 let agyJSON = """
 {

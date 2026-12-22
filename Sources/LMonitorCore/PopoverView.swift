@@ -279,7 +279,7 @@ private struct InlineVPNStatusDot: View {
 
 // MARK: - Quota & Balance Rows
 
-private struct QuotaWindowRow: View {
+struct QuotaWindowRow: View {
     let window: QuotaWindow
     let now: Date
     let isHovered: Bool
@@ -290,7 +290,7 @@ private struct QuotaWindowRow: View {
         let resetPassed = window.isResetPassed(now: now)
         let stale = window.isStale(now: now)
         let tone = window.tone(now: now)
-        let summary = timerText(resetPassed: resetPassed, stale: stale)
+        let summary = Self.timerText(for: window, now: now)
         let value = valueText(resetPassed: resetPassed, stale: stale)
 
         let rowContent = HStack(alignment: .center, spacing: UIMetrics.iconGap) {
@@ -334,6 +334,7 @@ private struct QuotaWindowRow: View {
             }
         }
         .frame(height: summary == nil ? 28 : 36)
+        .contentShape(Rectangle())
 
         if let url = window.actionURL {
             Button {
@@ -350,15 +351,17 @@ private struct QuotaWindowRow: View {
                             )
                     )
                     .padding(.horizontal, 8)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover(perform: onHover)
-            .help(tooltipText(resetPassed: resetPassed, stale: stale))
+            .help(Self.tooltipText(for: window, now: now))
             .accessibilityElement(children: .combine)
         } else {
             rowContent
                 .padding(.horizontal, UIMetrics.insetX)
-                .help(tooltipText(resetPassed: resetPassed, stale: stale))
+                .contentShape(Rectangle())
+                .help(Self.tooltipText(for: window, now: now))
                 .accessibilityElement(children: .combine)
         }
     }
@@ -375,9 +378,14 @@ private struct QuotaWindowRow: View {
         return (tone == .unknown || tone == .standby) ? Color(nsColor: .secondaryLabelColor) : Color.primary
     }
 
-    private func timerText(resetPassed: Bool, stale: Bool) -> String? {
-        if window.isBalanceMode || resetPassed || stale { return nil }
-        return TimeFormatting.resetSummary(window.resetsAt, now: now)
+    static func timerText(
+        for window: QuotaWindow,
+        now: Date,
+        calendar: Calendar? = nil,
+        language: L10n.Language = L10n.current
+    ) -> String? {
+        if window.isBalanceMode || window.isResetPassed(now: now) || window.isStale(now: now) { return nil }
+        return TimeFormatting.resetSummary(window.resetsAt, now: now, calendar: calendar, language: language)
     }
 
     private func valueText(resetPassed: Bool, stale: Bool) -> String {
@@ -401,7 +409,14 @@ private struct QuotaWindowRow: View {
         return "\(Int(pct.rounded()))%"
     }
 
-    private func tooltipText(resetPassed: Bool, stale: Bool) -> String {
+    static func tooltipText(
+        for window: QuotaWindow,
+        now: Date,
+        calendar: Calendar? = nil,
+        language: L10n.Language = L10n.current
+    ) -> String {
+        let resetPassed = window.isResetPassed(now: now)
+        let stale = window.isStale(now: now)
         let detail = window.detailTooltip ?? ""
         if window.isBalanceMode, !detail.isEmpty { return detail }
         if !window.isBalanceMode, resetPassed {
@@ -413,7 +428,7 @@ private struct QuotaWindowRow: View {
             return detail.isEmpty ? snapshot : "\(detail)\n\(snapshot)"
         }
         guard !window.isBalanceMode,
-              let reset = TimeFormatting.resetTooltip(window.resetsAt, now: now) else { return detail }
+              let reset = TimeFormatting.resetTooltip(window.resetsAt, now: now, calendar: calendar, language: language) else { return detail }
         return detail.isEmpty ? reset : "\(detail)\n\(reset)"
     }
 }
