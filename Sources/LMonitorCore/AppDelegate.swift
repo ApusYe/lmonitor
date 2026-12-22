@@ -210,7 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         lastCloseAt = Date()
         openedByHover = false
-        store.hoveredID = nil
+        store.handlePopoverClose()
         hoverCloseTimer?.invalidate()
         hoverCloseTimer = nil
     }
@@ -241,9 +241,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         menu.addItem(.separator())
 
         let links: [(String, String)] = [
-            ("Claude Usage", "https://claude.ai/settings/usage"),
-            ("ChatGPT Codex", "https://chatgpt.com/codex/settings/usage"),
-            ("DeepSeek Usage", "https://platform.deepseek.com/usage")
+            (L10n.menuClaudeUsage, "https://claude.ai/settings/usage"),
+            (L10n.menuCodexUsage, "https://chatgpt.com/codex/settings/usage"),
+            (L10n.menuDeepSeekUsage, "https://platform.deepseek.com/usage")
         ]
         for (title, urlString) in links {
             let item = NSMenuItem(title: title, action: #selector(menuOpenURL(_:)), keyEquivalent: "")

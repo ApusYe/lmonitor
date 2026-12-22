@@ -8,10 +8,12 @@ struct PopoverView: View {
     var body: some View {
         if let frozenNow {
             content(now: frozenNow)
-        } else {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
+        } else if store.isPopoverOpen {
+            TimelineView(.periodic(from: .now, by: 10)) { context in
                 content(now: context.date)
             }
+        } else {
+            content(now: Date())
         }
     }
 
@@ -288,26 +290,28 @@ private struct QuotaWindowRow: View {
         let resetPassed = window.isResetPassed(now: now)
         let stale = window.isStale(now: now)
         let tone = window.tone(now: now)
-        let timer = timerText(resetPassed: resetPassed, stale: stale)
+        let summary = timerText(resetPassed: resetPassed, stale: stale)
         let value = valueText(resetPassed: resetPassed, stale: stale)
 
         let rowContent = HStack(alignment: .center, spacing: UIMetrics.iconGap) {
             BrandIconView(kind: window.icon)
 
-            Text(window.label)
-                .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(window.label)
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                if let summary {
+                    Text(summary)
+                        .font(.system(size: 10.5, weight: .regular))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
 
             Spacer(minLength: UIMetrics.valueGap)
-
-            if let timer {
-                Text(timer)
-                    .font(.system(size: 11, weight: .regular))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
 
             Text(value)
                 .font(.system(size: 12, weight: .medium))
@@ -329,7 +333,7 @@ private struct QuotaWindowRow: View {
                 )
             }
         }
-        .frame(height: 28)
+        .frame(height: summary == nil ? 28 : 36)
 
         if let url = window.actionURL {
             Button {
@@ -373,7 +377,7 @@ private struct QuotaWindowRow: View {
 
     private func timerText(resetPassed: Bool, stale: Bool) -> String? {
         if window.isBalanceMode || resetPassed || stale { return nil }
-        return TimeFormatting.resetCountdown(window.resetsAt, now: now)
+        return TimeFormatting.resetSummary(window.resetsAt, now: now)
     }
 
     private func valueText(resetPassed: Bool, stale: Bool) -> String {
@@ -386,7 +390,7 @@ private struct QuotaWindowRow: View {
             }
             return display
         }
-        if resetPassed { return "ready" }
+        if resetPassed { return L10n.readyLabel }
         if stale {
             if let age = TimeFormatting.age(window.measuredAt, now: now) {
                 return L10n.snapshotAge(age)
@@ -398,16 +402,19 @@ private struct QuotaWindowRow: View {
     }
 
     private func tooltipText(resetPassed: Bool, stale: Bool) -> String {
-        if let detail = window.detailTooltip, !detail.isEmpty {
-            return detail
+        let detail = window.detailTooltip ?? ""
+        if window.isBalanceMode, !detail.isEmpty { return detail }
+        if !window.isBalanceMode, resetPassed {
+            return detail.isEmpty ? L10n.standbyTooltip : "\(detail)\n\(L10n.standbyTooltip)"
         }
-        if resetPassed {
-            return L10n.standbyTooltip
+        if stale {
+            guard let age = TimeFormatting.age(window.measuredAt, now: now) else { return detail }
+            let snapshot = L10n.snapshotTooltip(age)
+            return detail.isEmpty ? snapshot : "\(detail)\n\(snapshot)"
         }
-        if stale, let age = TimeFormatting.age(window.measuredAt, now: now) {
-            return L10n.snapshotTooltip(age)
-        }
-        return ""
+        guard !window.isBalanceMode,
+              let reset = TimeFormatting.resetTooltip(window.resetsAt, now: now) else { return detail }
+        return detail.isEmpty ? reset : "\(detail)\n\(reset)"
     }
 }
 

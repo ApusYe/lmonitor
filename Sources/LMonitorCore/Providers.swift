@@ -1096,11 +1096,11 @@ enum DeepSeekProvider {
         }
 
         let formatted = formatBalance(amount: primary.total, currency: primary.currency)
-        var tooltipParts = [L10n.t("Баланс DeepSeek API: \(formatted)", "DeepSeek API balance: \(formatted)")]
+        var tooltipParts = [L10n.deepSeekBalanceTitle(formatted)]
         if let toppedUp = primary.toppedUp, let granted = primary.granted, (toppedUp > 0 || granted > 0) {
             let tStr = formatBalance(amount: toppedUp, currency: primary.currency)
             let gStr = formatBalance(amount: granted, currency: primary.currency)
-            tooltipParts.append(L10n.t("Пополнено \(tStr) · бонус \(gStr)", "Topped up \(tStr) · granted \(gStr)"))
+            tooltipParts.append(L10n.deepSeekBalanceBreakdown(toppedUp: tStr, granted: gStr))
         }
         if !isAvailable {
             tooltipParts.append(L10n.balanceUnavailable)

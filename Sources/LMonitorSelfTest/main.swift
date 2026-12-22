@@ -63,10 +63,58 @@ checkEqual(balanceWindow.tone(now: now), .healthy, "explicit tone respected when
 checkEqual(TimeFormatting.resetCountdown(now.addingTimeInterval(3 * 3600 + 15 * 60 + 20), now: now), "3h 15m", "countdown hours+mins")
 checkEqual(TimeFormatting.resetCountdown(now.addingTimeInterval(4 * 86400 + 20 * 3600 + 60), now: now), "4d 20h", "countdown days+hours")
 checkEqual(TimeFormatting.resetCountdown(now.addingTimeInterval(45), now: now), "<1m", "countdown sub-minute")
+checkEqual(TimeFormatting.resetCountdown(now.addingTimeInterval(0.4), now: now), "<1m", "countdown sub-second future stays <1m")
 checkEqual(TimeFormatting.age(now.addingTimeInterval(-180), now: now), "3m", "age 3m")
 check(DateParsers.parseISO8601("2026-12-05T21:50:00.041549+00:00") != nil, "ISO8601 6-digit microseconds")
 check(DateParsers.parseISO8601("2026-12-05T21:50:00Z") != nil, "ISO8601 plain Z")
 check(DateParsers.sanitizeEpoch(Date(timeIntervalSince1970: 0)) == nil, "epoch 0 sanitized")
+
+// 3b. Natural absolute reset time, summary, full tooltip & L10n language resolution
+var utc8Cal = Calendar(identifier: .gregorian)
+utc8Cal.timeZone = TimeZone(secondsFromGMT: 8 * 3600)!
+let refNow = utc8Cal.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 15, minute: 48, second: 0))!
+let sameDayReset = utc8Cal.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 18, minute: 30, second: 0))!
+let tomorrowReset = utc8Cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 9, minute: 0, second: 0))!
+let laterReset = utc8Cal.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 18, minute: 30, second: 0))!
+let nextYearReset = utc8Cal.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 8, minute: 15, second: 0))!
+
+checkEqual(TimeFormatting.resetAbsolute(sameDayReset, now: refNow, calendar: utc8Cal, language: .zh), "今天 18:30", "zh today reset")
+checkEqual(TimeFormatting.resetAbsolute(tomorrowReset, now: refNow, calendar: utc8Cal, language: .zh), "明天 09:00", "zh tomorrow reset")
+checkEqual(TimeFormatting.resetAbsolute(laterReset, now: refNow, calendar: utc8Cal, language: .zh), "12-26 18:30", "zh later date reset")
+checkEqual(TimeFormatting.resetAbsolute(nextYearReset, now: refNow, calendar: utc8Cal, language: .zh), "01-02 08:15", "zh cross-year date reset")
+checkEqual(TimeFormatting.resetAbsolute(sameDayReset, now: refNow, calendar: utc8Cal, language: .en), "Today 18:30", "en today reset")
+checkEqual(TimeFormatting.resetAbsolute(tomorrowReset, now: refNow, calendar: utc8Cal, language: .en), "Tomorrow 09:00", "en tomorrow reset")
+checkEqual(TimeFormatting.resetAbsolute(tomorrowReset, now: refNow, calendar: utc8Cal, language: .ru), "Завтра 09:00", "ru tomorrow reset")
+check(TimeFormatting.resetAbsolute(refNow.addingTimeInterval(-1), now: refNow, calendar: utc8Cal, language: .zh) == nil, "past resetAbsolute is nil")
+check(TimeFormatting.resetAbsolute(nil, now: refNow, calendar: utc8Cal, language: .zh) == nil, "nil resetAbsolute is nil")
+
+checkEqual(TimeFormatting.resetSummary(sameDayReset, now: refNow, calendar: utc8Cal, language: .zh), "2h 42m · 今天 18:30", "zh resetSummary today")
+checkEqual(TimeFormatting.resetSummary(tomorrowReset, now: refNow, calendar: utc8Cal, language: .zh), "17h 12m · 明天 09:00", "zh resetSummary tomorrow")
+checkEqual(TimeFormatting.resetSummary(laterReset, now: refNow, calendar: utc8Cal, language: .zh), "4d 2h · 12-26 18:30", "zh resetSummary multi-day")
+check(TimeFormatting.resetSummary(refNow.addingTimeInterval(-5), now: refNow, calendar: utc8Cal, language: .zh) == nil, "past resetSummary is nil")
+
+checkEqual(TimeFormatting.resetTooltip(laterReset, now: refNow, calendar: utc8Cal, language: .zh), "重置时间：2026-12-26 18:30 (GMT+8)", "zh full resetTooltip with year and tz")
+checkEqual(TimeFormatting.resetTooltip(nextYearReset, now: refNow, calendar: utc8Cal, language: .en), "Resets at: 2027-01-02 08:15 (GMT+8)", "en full resetTooltip cross-year")
+check(TimeFormatting.resetTooltip(nil, now: refNow, calendar: utc8Cal, language: .zh) == nil, "nil resetTooltip is nil")
+check(TimeFormatting.resetTooltip(refNow, now: refNow, calendar: utc8Cal, language: .zh) == nil, "exact expiry resetTooltip is nil")
+check(TimeFormatting.resetAbsolute(refNow, now: refNow, calendar: utc8Cal, language: .zh) == nil, "exact expiry resetAbsolute is nil")
+
+let dec31Now = utc8Cal.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 23, minute: 0, second: 0))!
+let jan1Reset = utc8Cal.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 9, minute: 0, second: 0))!
+checkEqual(TimeFormatting.resetAbsolute(jan1Reset, now: dec31Now, calendar: utc8Cal, language: .zh), "明天 09:00", "cross-year tomorrow reset")
+
+var istCal = Calendar(identifier: .gregorian)
+istCal.timeZone = TimeZone(secondsFromGMT: 5 * 3600 + 1800)!
+let istNow = istCal.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 12, minute: 0, second: 0))!
+let istReset = istCal.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 16, minute: 30, second: 0))!
+checkEqual(TimeFormatting.resetTooltip(istReset, now: istNow, calendar: istCal, language: .en), "Resets at: 2026-12-22 16:30 (GMT+5:30)", "half-hour timezone tooltip")
+
+checkEqual(L10n.language(override: "zh-Hans", preferredLanguages: ["en-US"]), .zh, "LMONITOR_LANG zh override")
+checkEqual(L10n.language(override: "ru", preferredLanguages: ["zh-Hans"]), .ru, "LMONITOR_LANG ru override")
+checkEqual(L10n.language(override: "en", preferredLanguages: ["zh-Hans"]), .en, "LMONITOR_LANG en override")
+checkEqual(L10n.language(override: nil, preferredLanguages: ["zh-Hans-CN", "en-US"]), .zh, "preferredLanguages zh detection")
+checkEqual(L10n.language(override: "", preferredLanguages: ["ru-RU"]), .ru, "preferredLanguages ru detection")
+checkEqual(L10n.language(override: nil, preferredLanguages: ["ja-JP"]), .en, "preferredLanguages fallback en")
 
 // 4. Antigravity parser (binding min-bucket ignores expired/null, preserves custom group name)
 let agyJSON = """

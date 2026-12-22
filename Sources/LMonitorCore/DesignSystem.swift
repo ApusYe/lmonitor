@@ -133,6 +133,47 @@ struct StatusDot: View {
 }
 
 enum TimeFormatting {
+    private static var defaultCalendar: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        return cal
+    }
+
+    private static func format(_ date: Date, pattern: String, calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = pattern
+        return formatter.string(from: date)
+    }
+
+    static func resetAbsolute(_ resetDate: Date?, now: Date, calendar: Calendar? = nil, language: L10n.Language = L10n.current) -> String? {
+        guard let resetDate, resetDate > now else { return nil }
+        let cal = calendar ?? defaultCalendar
+        if cal.isDate(resetDate, inSameDayAs: now) {
+            return L10n.resetToday(format(resetDate, pattern: "HH:mm", calendar: cal), language: language)
+        }
+        if let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)),
+           cal.isDate(resetDate, inSameDayAs: tomorrow) {
+            return L10n.resetTomorrow(format(resetDate, pattern: "HH:mm", calendar: cal), language: language)
+        }
+        return format(resetDate, pattern: "MM-dd HH:mm", calendar: cal)
+    }
+
+    static func resetSummary(_ resetDate: Date?, now: Date, calendar: Calendar? = nil, language: L10n.Language = L10n.current) -> String? {
+        guard let absolute = resetAbsolute(resetDate, now: now, calendar: calendar, language: language),
+              let countdown = resetCountdown(resetDate, now: now) else { return nil }
+        return "\(countdown) · \(absolute)"
+    }
+
+    static func resetTooltip(_ resetDate: Date?, now: Date, calendar: Calendar? = nil, language: L10n.Language = L10n.current) -> String? {
+        guard let resetDate, resetDate > now else { return nil }
+        let cal = calendar ?? defaultCalendar
+        let formatted = format(resetDate, pattern: "yyyy-MM-dd HH:mm (O)", calendar: cal)
+        return L10n.resetFullTooltip(formatted, language: language)
+    }
+
     static func age(_ date: Date?, now: Date) -> String? {
         guard let date else { return nil }
         let sec = Int(max(0, now.timeIntervalSince(date)))
@@ -146,9 +187,9 @@ enum TimeFormatting {
 
     static func resetCountdown(_ resetDate: Date?, now: Date) -> String? {
         guard let resetDate else { return nil }
-        let sec = Int(resetDate.timeIntervalSince(now))
-        if sec <= 0 { return L10n.resetLabel }
-        let mins = sec / 60
+        let interval = resetDate.timeIntervalSince(now)
+        if interval <= 0 { return L10n.resetLabel }
+        let mins = Int(interval) / 60
         if mins < 1 { return "<1m" }
         if mins < 60 { return "\(mins)m" }
         let hrs = mins / 60

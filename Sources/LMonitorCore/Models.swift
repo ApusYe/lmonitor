@@ -44,11 +44,17 @@ struct Country: Equatable, Hashable, Sendable {
     }
 
     var localizedName: String {
-        let localeID = L10n.isRussian ? "ru_RU" : "en_US"
+        let language = L10n.current
+        let localeID: String
+        switch language {
+        case .zh: localeID = "zh_Hans_CN"
+        case .ru: localeID = "ru_RU"
+        case .en: localeID = "en_US"
+        }
         let locale = Locale(identifier: localeID)
         if let name = locale.localizedString(forRegionCode: code), !name.isEmpty {
-            if L10n.isRussian && name == "Соединенные Штаты" { return "США" }
-            if !L10n.isRussian && name == "United States" { return "US" }
+            if language == .ru && name == "Соединенные Штаты" { return "США" }
+            if language == .en && name == "United States" { return "US" }
             return name.replacingOccurrences(of: "ё", with: "е").replacingOccurrences(of: "Ё", with: "Е")
         }
         return code

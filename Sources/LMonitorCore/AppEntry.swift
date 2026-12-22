@@ -29,7 +29,15 @@ public enum LMonitorEntry {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
 
-        let now = Date()
+        // Anchor the preview in the local afternoon, even when rendered near midnight.
+        let calendar = Calendar.current
+        guard let now = calendar.date(bySettingHour: 14, minute: 0, second: 0, of: Date()),
+              let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
+              let tomorrowReset = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow),
+              let later = calendar.date(byAdding: .day, value: 4, to: now),
+              let laterReset = calendar.date(bySettingHour: 18, minute: 30, second: 0, of: later) else {
+            exit(1)
+        }
         let store = MonitorStore()
         store.vpnState = .on(["demo"])
         let us = Country(rawCode: "US")!
@@ -42,8 +50,8 @@ public enum LMonitorEntry {
             availability: .ready,
             windows: [
                 QuotaWindow(id: "d-g5", label: "Gemini 5h", icon: .gemini, remainingPercent: 86, resetsAt: now.addingTimeInterval(2 * 3600 + 42 * 60), measuredAt: now),
-                QuotaWindow(id: "d-g7", label: "Gemini 7d", icon: .gemini, remainingPercent: 64, resetsAt: now.addingTimeInterval(4 * 86400 + 18 * 3600), measuredAt: now),
-                QuotaWindow(id: "d-cg", label: "Claude & GPT", icon: .antigravity, remainingPercent: 100, resetsAt: now.addingTimeInterval(3 * 86400 + 5 * 3600), measuredAt: now)
+                QuotaWindow(id: "d-g7", label: "Gemini 7d", icon: .gemini, remainingPercent: 64, resetsAt: tomorrowReset, measuredAt: now),
+                QuotaWindow(id: "d-cg", label: "Claude & GPT", icon: .antigravity, remainingPercent: 100, resetsAt: now.addingTimeInterval(-60), measuredAt: now)
             ],
             measuredAt: now
         )
@@ -53,7 +61,7 @@ public enum LMonitorEntry {
             icon: .openai,
             availability: .ready,
             windows: [
-                QuotaWindow(id: "d-cx", label: "Codex 7d", icon: .openai, remainingPercent: 52, resetsAt: now.addingTimeInterval(4 * 86400 + 11 * 3600), measuredAt: now)
+                QuotaWindow(id: "d-cx", label: "Codex 7d", icon: .openai, remainingPercent: 52, resetsAt: laterReset, measuredAt: now)
             ],
             measuredAt: now
         )

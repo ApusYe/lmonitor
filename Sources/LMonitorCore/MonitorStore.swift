@@ -27,6 +27,7 @@ final class MonitorStore: ObservableObject {
     )
     @Published var isRefreshing: Bool = false
     @Published var lastRefreshAt: Date? = nil
+    @Published var isPopoverOpen: Bool = false
     @Published var hoveredID: String? = nil
     @Published var openOnHover: Bool {
         didSet {
@@ -181,11 +182,17 @@ final class MonitorStore: ObservableObject {
     }
 
     func handlePopoverOpen() {
+        isPopoverOpen = true
         refreshVPNState(routeChanged: false, forceProbe: shouldProbeEgressOnOpen())
         refreshClaudeCache()
         if Date().timeIntervalSince(lastTelemetryRefresh) > 60 {
             refreshTelemetry(force: false)
         }
+    }
+
+    func handlePopoverClose() {
+        isPopoverOpen = false
+        hoveredID = nil
     }
 
     func manualRefresh() {
