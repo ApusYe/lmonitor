@@ -39,9 +39,6 @@ public enum LMonitorEntry {
             exit(1)
         }
         let store = MonitorStore()
-        store.vpnState = .on(["demo"])
-        let us = Country(rawCode: "US")!
-        store.egress = EgressSnapshot(chatGPT: .resolved(us), claude: .resolved(us), measuredAt: now, routeEpoch: 1)
 
         store.antigravity = AIProviderSnapshot(
             id: "antigravity",
@@ -97,20 +94,16 @@ public enum LMonitorEntry {
         app.setActivationPolicy(.prohibited)
 
         let store = MonitorStore()
-        store.vpnState = VPNState.read()
         let sem = DispatchSemaphore(value: 0)
         var renderSucceeded = false
 
         Task { @MainActor in
-            async let chat = EgressProber.probeChatGPT()
-            async let cl = EgressProber.probeClaude()
             async let agy = AntigravityProvider.fetch()
             async let cdx = CodexProvider.fetch()
             async let ds = DeepSeekProvider.fetch()
 
-            let (c1, c2, a, cx, dsSnap) = await (chat, cl, agy, cdx, ds)
+            let (a, cx, dsSnap) = await (agy, cdx, ds)
             let now = Date()
-            store.egress = EgressSnapshot(chatGPT: c1, claude: c2, measuredAt: now, routeEpoch: 1)
             store.antigravity = a
             store.codex = cx
             store.deepseek = dsSnap

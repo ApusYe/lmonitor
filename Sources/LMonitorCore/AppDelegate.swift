@@ -229,11 +229,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         hoverItem.state = store.openOnHover ? .on : .off
         menu.addItem(hoverItem)
 
-        let egressItem = NSMenuItem(title: L10n.menuCheckEgress, action: #selector(menuToggleEgress), keyEquivalent: "")
-        egressItem.target = self
-        egressItem.state = store.checkEgressEnabled ? .on : .off
-        menu.addItem(egressItem)
-
         menu.addItem(.separator())
 
         let links: [(String, String)] = [
@@ -266,16 +261,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         store.openOnHover.toggle()
     }
 
-    @objc private func menuToggleEgress() {
-        store.checkEgressEnabled.toggle()
-    }
-
-    @objc private func menuOpenConfig() {
-        ConfigPaths.ensureTokensExample()
-        let url = URL(fileURLWithPath: ConfigPaths.tokensEnvPath)
-        NSWorkspace.shared.activateFileViewerSelecting([url])
-    }
-
     @objc private func menuOpenURL(_ sender: NSMenuItem) {
         guard let str = sender.representedObject as? String, let url = URL(string: str) else { return }
         NSWorkspace.shared.open(url)
@@ -285,44 +270,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NSApp.terminate(nil)
     }
 
-    // MARK: - Fixed-Width Menu Bar Icon (14x16)
+    // MARK: - Fixed-Width Menu Bar Icon (16x16)
 
     private func renderStatusBar() {
         guard let button = statusItem.button else { return }
 
-        let activeFlags = store.egress.currentFlags
-        let displayFlags = !activeFlags.isEmpty ? activeFlags : store.egress.lastKnownFlags
-        let dimmedFlags = activeFlags.isEmpty && store.egress.isChecking && !displayFlags.isEmpty
-
-        button.image = statusDotImage(hasFlags: !displayFlags.isEmpty)
-        if displayFlags.isEmpty {
-            button.attributedTitle = NSAttributedString(string: "")
-            button.imagePosition = .imageOnly
-        } else {
-            let isPureASCII = displayFlags.unicodeScalars.allSatisfy { $0.isASCII }
-            let font = isPureASCII
-                ? NSFont.systemFont(ofSize: 11.5, weight: .medium)
-                : NSFont.systemFont(ofSize: 13)
-            let attrs: [NSAttributedString.Key: Any] = [
-                .font: font,
-                .foregroundColor: dimmedFlags ? NSColor.labelColor.withAlphaComponent(0.4) : NSColor.labelColor
-            ]
-            button.attributedTitle = NSAttributedString(string: displayFlags, attributes: attrs)
-            button.imagePosition = .imageLeft
-        }
+        button.image = statusGaugeImage()
+        button.attributedTitle = NSAttributedString(string: "")
+        button.imagePosition = .imageOnly
 
         let now = Date()
-        var tooltipLines = [store.vpnState.title]
-        if store.checkEgressEnabled {
-            if let c = store.egress.chatGPT.country {
-                let label = c.renderableFlag.map { "\($0) \(c.code)" } ?? c.code
-                tooltipLines.append("ChatGPT: \(label)")
-            }
-            if let c = store.egress.claude.country {
-                let label = c.renderableFlag.map { "\($0) \(c.code)" } ?? c.code
-                tooltipLines.append("Claude: \(label)")
-            }
-        }
+        var tooltipLines = ["lmonitor"]
         if store.hasAlertCondition(now: now) {
             tooltipLines.append(L10n.alertSuffix)
         } else if store.hasWarningCondition(now: now) {
@@ -332,45 +290,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.setAccessibilityLabel(tooltipLines.joined(separator: ", "))
     }
 
-    private func statusDotImage(hasFlags: Bool) -> NSImage {
+    private func statusGaugeImage() -> NSImage {
         let now = Date()
         let showAlert = store.hasAlertCondition(now: now)
         let showWarning = !showAlert && store.hasWarningCondition(now: now)
 
-        let width: CGFloat = hasFlags ? 18 : 14
+        let width: CGFloat = 16
         let height: CGFloat = 16
 
         return NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
-            let dotRect = NSRect(x: 3, y: 4, width: 8, height: 8)
+            let center = NSPoint(x: 8, y: 8)
+            let radius: CGFloat = 5.2
 
-            switch self.store.vpnState {
-            case .on:
-                SemanticColors.healthyNSColor.setFill()
-                NSBezierPath(ovalIn: dotRect).fill()
-            case .off:
-                NSColor.secondaryLabelColor.setStroke()
-                let ring = NSBezierPath(ovalIn: dotRect.insetBy(dx: 0.75, dy: 0.75))
-                ring.lineWidth = 1.5
-                ring.stroke()
-            case .switching, .unknown:
-                NSColor.tertiaryLabelColor.setStroke()
-                let ring = NSBezierPath(ovalIn: dotRect.insetBy(dx: 0.75, dy: 0.75))
-                ring.lineWidth = 1.5
-                let pattern: [CGFloat] = [2, 2]
-                ring.setLineDash(pattern, count: 2, phase: 0)
-                ring.stroke()
-            }
+            // Minimalist quota ring in menu bar foreground color.
+            NSColor.labelColor.withAlphaComponent(0.28).setStroke()
+            let track = NSBezierPath(ovalIn: NSRect(
+                x: center.x - radius,
+                y: center.y - radius,
+                width: radius * 2,
+                height: radius * 2
+            ))
+            track.lineWidth = 1.7
+            track.stroke()
+
+            NSColor.labelColor.setStroke()
+            let arc = NSBezierPath()
+            arc.appendArc(withCenter: center, radius: radius, startAngle: 90, endAngle: -160, clockwise: true)
+            arc.lineWidth = 1.7
+            arc.lineCapStyle = .round
+            arc.stroke()
 
             if showAlert || showWarning {
-                let pipCenter = NSPoint(x: 10.5, y: 11.5)
-                let knockoutRect = NSRect(x: pipCenter.x - 3.5, y: pipCenter.y - 3.5, width: 7, height: 7)
+                let pipCenter = NSPoint(x: 12.2, y: 12.2)
+                let knockoutRect = NSRect(x: pipCenter.x - 3.3, y: pipCenter.y - 3.3, width: 6.6, height: 6.6)
                 NSGraphicsContext.current?.compositingOperation = .clear
                 NSBezierPath(ovalIn: knockoutRect).fill()
 
                 NSGraphicsContext.current?.compositingOperation = .sourceOver
                 let pipColor: NSColor = showAlert ? .systemRed : .systemOrange
                 pipColor.setFill()
-                let pipRect = NSRect(x: pipCenter.x - 2.5, y: pipCenter.y - 2.5, width: 5, height: 5)
+                let pipRect = NSRect(x: pipCenter.x - 2.3, y: pipCenter.y - 2.3, width: 4.6, height: 4.6)
                 NSBezierPath(ovalIn: pipRect).fill()
             }
             return true

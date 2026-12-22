@@ -19,14 +19,9 @@ struct PopoverView: View {
 
     private func content(now: Date) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            vpnHeader(now: now)
-            HairlineDivider()
-
             limitsSection(now: now)
-                .padding(.top, 8)
-                .padding(.bottom, 10)
+                .padding(.vertical, 10)
         }
-        .padding(.top, 8)
         .frame(width: UIMetrics.popoverWidth)
         .background {
             Button("") {
@@ -37,162 +32,6 @@ struct PopoverView: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
         }
-    }
-
-    // MARK: - Top Header: VPN Country + Inline Status Dot
-
-    private func vpnHeader(now: Date) -> some View {
-        let info = vpnDisplayInfo(now: now)
-
-        return HStack(alignment: .center, spacing: UIMetrics.iconGap) {
-            Group {
-                if let flag = info.flag {
-                    Text(flag)
-                        .font(.system(size: 14))
-                } else {
-                    Image(systemName: "globe")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: UIMetrics.iconBox, height: UIMetrics.iconBox, alignment: .center)
-
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(info.headline)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-
-                    InlineVPNStatusDot(
-                        color: info.dotColor,
-                        hollow: info.dotHollow,
-                        dashed: info.dotDashed
-                    )
-                }
-
-                if let subtitle = info.subtitle {
-                    Text(subtitle)
-                        .font(.system(size: 11, weight: .regular))
-                        .monospacedDigit()
-                        .foregroundStyle(info.subtitleColor)
-                        .lineLimit(1)
-                }
-            }
-
-            Spacer(minLength: UIMetrics.valueGap)
-        }
-        .frame(height: 36)
-        .padding(.horizontal, UIMetrics.insetX)
-        .padding(.bottom, 4)
-    }
-
-    private struct VPNDisplayInfo {
-        let flag: String?
-        let headline: String
-        let subtitle: String?
-        let subtitleColor: Color
-        let dotColor: Color
-        let dotHollow: Bool
-        let dotDashed: Bool
-    }
-
-    private func vpnDisplayInfo(now: Date) -> VPNDisplayInfo {
-        let c1 = store.egress.chatGPT
-        let c2 = store.egress.claude
-        let isStale = store.egress.isStale(now: now)
-
-        let dotColor: Color
-        let dotHollow: Bool
-        let dotDashed: Bool
-        switch store.vpnState {
-        case .on:
-            dotColor = isStale ? Color(nsColor: .tertiaryLabelColor) : SemanticColors.healthy
-            dotHollow = false
-            dotDashed = isStale
-        case .off:
-            dotColor = Color(nsColor: .secondaryLabelColor)
-            dotHollow = true
-            dotDashed = false
-        case .switching, .unknown:
-            dotColor = Color(nsColor: .tertiaryLabelColor)
-            dotHollow = false
-            dotDashed = true
-        }
-
-        if !store.checkEgressEnabled {
-            return VPNDisplayInfo(
-                flag: nil,
-                headline: store.vpnState.title,
-                subtitle: L10n.egressDisabled,
-                subtitleColor: .secondary,
-                dotColor: dotColor,
-                dotHollow: dotHollow,
-                dotDashed: dotDashed
-            )
-        }
-
-        let flag: String?
-        let headline: String
-        let subtitle: String?
-        var subtitleColor: Color = .secondary
-
-        switch (c1, c2) {
-        case (.resolved(let a), .resolved(let b)) where a == b:
-            flag = a.renderableFlag
-            headline = a.localizedName
-            if store.vpnState.isOn {
-                subtitle = isStale ? TimeFormatting.age(store.egress.measuredAt, now: now) : nil
-            } else {
-                subtitle = L10n.vpnOff
-            }
-        case (.resolved(let a), .resolved(let b)):
-            flag = nil
-            headline = store.vpnState.isOn ? L10n.splitRoutes : L10n.vpnOff
-            subtitle = "ChatGPT \(a.menuBarSymbol), Claude \(b.menuBarSymbol)"
-        case (.checking, _), (_, .checking):
-            flag = nil
-            headline = store.vpnState.title
-            subtitle = L10n.checkingRoute
-        case (.resolved(let a), .rateLimited), (.rateLimited, .resolved(let a)):
-            flag = a.renderableFlag
-            headline = a.localizedName
-            subtitle = store.vpnState.isOn ? nil : L10n.vpnOff
-        case (.rateLimited, _), (_, .rateLimited):
-            flag = nil
-            headline = store.vpnState.title
-            subtitle = L10n.rateLimitedRetry
-            subtitleColor = SemanticColors.warning
-        case (.resolved(let a), .unavailable(let err)):
-            flag = a.renderableFlag
-            headline = a.localizedName
-            subtitle = "Claude: \(err.lowercased())"
-            subtitleColor = SemanticColors.warning
-        case (.unavailable(let err), .resolved(let b)):
-            flag = b.renderableFlag
-            headline = b.localizedName
-            subtitle = "ChatGPT: \(err.lowercased())"
-            subtitleColor = SemanticColors.warning
-        case (.unavailable(let err), _), (_, .unavailable(let err)):
-            flag = nil
-            headline = store.vpnState.title
-            subtitle = err
-            subtitleColor = SemanticColors.warning
-        default:
-            flag = nil
-            headline = store.vpnState.title
-            subtitle = L10n.noData
-        }
-
-        return VPNDisplayInfo(
-            flag: flag,
-            headline: headline,
-            subtitle: subtitle,
-            subtitleColor: subtitleColor,
-            dotColor: dotColor,
-            dotHollow: dotHollow,
-            dotDashed: dotDashed
-        )
     }
 
     // MARK: - Limits Section (Auto-Hidden Uninstalled Providers)
@@ -252,28 +91,6 @@ private struct EmptyProvidersView: View {
         }
         .padding(.horizontal, UIMetrics.insetX)
         .padding(.vertical, 6)
-    }
-}
-
-// MARK: - Inline VPN Status Dot
-
-private struct InlineVPNStatusDot: View {
-    let color: Color
-    let hollow: Bool
-    let dashed: Bool
-
-    var body: some View {
-        Group {
-            if dashed {
-                Circle().stroke(color, style: StrokeStyle(lineWidth: 1.4, dash: [2, 2]))
-            } else if hollow {
-                Circle().stroke(color, lineWidth: 1.4)
-            } else {
-                Circle().fill(color)
-            }
-        }
-        .frame(width: 7, height: 7)
-        .accessibilityHidden(true)
     }
 }
 
