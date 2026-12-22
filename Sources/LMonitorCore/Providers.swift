@@ -1140,15 +1140,7 @@ enum DeepSeekProvider {
             ?? validEntries.first(where: { $0.total > 0 })
             ?? validEntries.first!
 
-        let lowThreshold: Double = 5.0
-        let tone: MetricTone
-        if !isAvailable || primary.total <= 0 {
-            tone = .critical
-        } else if primary.total < lowThreshold {
-            tone = .warning
-        } else {
-            tone = .healthy
-        }
+        let tone: MetricTone = (!isAvailable || primary.total <= 0) ? .critical : .healthy
 
         let formatted = formatBalance(amount: primary.total, currency: primary.currency)
         var tooltipParts = [L10n.deepSeekBalanceTitle(formatted)]

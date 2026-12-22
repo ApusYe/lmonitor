@@ -278,31 +278,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.image = statusGaugeImage()
         button.attributedTitle = NSAttributedString(string: "")
         button.imagePosition = .imageOnly
-
-        let now = Date()
-        var tooltipLines = ["lmonitor"]
-        if store.hasAlertCondition(now: now) {
-            tooltipLines.append(L10n.alertSuffix)
-        } else if store.hasWarningCondition(now: now) {
-            tooltipLines.append(L10n.warningSuffix)
-        }
-        button.toolTip = tooltipLines.joined(separator: "\n")
-        button.setAccessibilityLabel(tooltipLines.joined(separator: ", "))
+        button.toolTip = "lmonitor"
+        button.setAccessibilityLabel("lmonitor")
     }
 
     private func statusGaugeImage() -> NSImage {
-        let now = Date()
-        let showAlert = store.hasAlertCondition(now: now)
-        let showWarning = !showAlert && store.hasWarningCondition(now: now)
-
         let width: CGFloat = 16
         let height: CGFloat = 16
 
-        return NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
             let center = NSPoint(x: 8, y: 8)
             let radius: CGFloat = 5.2
 
-            // Minimalist quota ring in menu bar foreground color.
             NSColor.labelColor.withAlphaComponent(0.28).setStroke()
             let track = NSBezierPath(ovalIn: NSRect(
                 x: center.x - radius,
@@ -319,21 +306,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             arc.lineWidth = 1.7
             arc.lineCapStyle = .round
             arc.stroke()
-
-            if showAlert || showWarning {
-                let pipCenter = NSPoint(x: 12.2, y: 12.2)
-                let knockoutRect = NSRect(x: pipCenter.x - 3.3, y: pipCenter.y - 3.3, width: 6.6, height: 6.6)
-                NSGraphicsContext.current?.compositingOperation = .clear
-                NSBezierPath(ovalIn: knockoutRect).fill()
-
-                NSGraphicsContext.current?.compositingOperation = .sourceOver
-                let pipColor: NSColor = showAlert ? .systemRed : .systemOrange
-                pipColor.setFill()
-                let pipRect = NSRect(x: pipCenter.x - 2.3, y: pipCenter.y - 2.3, width: 4.6, height: 4.6)
-                NSBezierPath(ovalIn: pipRect).fill()
-            }
             return true
         }
+        image.isTemplate = true
+        return image
     }
 }
 
