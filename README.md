@@ -37,10 +37,12 @@ Build locally from source (no Gatekeeper quarantine warning on Apple Silicon or 
 
 ## DeepSeek API balance (macOS Keychain)
 
-`lmonitor` reads the DeepSeek API key directly from the macOS login Keychain as a generic password item:
+`lmonitor` displays separate balances for these generic password items in the macOS login Keychain. Missing accounts are hidden. Each account has its own key cache, authorization state and rate-limit timer.
 
-- **Service (`Where`)**: `AskAIChat`
-- **Account**: `api-key-deepseek`
+| Profile | Service | Account |
+| --- | --- | --- |
+| Personal | `AskAIChat` | `api-key-deepseek` |
+| Work | `com.lh.contract-review-webui.llm.api-key` | `api.deepseek.com` |
 
 On first fetch after installation, click **Always Allow** on the macOS Keychain authorization prompt (if dismissed, open the popover and press `⌘R` to retry). The key is cached in memory for the running session and never written to disk or forwarded to child CLIs.
 

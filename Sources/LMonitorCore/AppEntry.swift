@@ -62,26 +62,11 @@ public enum LMonitorEntry {
             ],
             measuredAt: now
         )
-        store.deepseek = AIProviderSnapshot(
-            id: "deepseek",
-            title: "DeepSeek",
-            icon: .deepseek,
-            availability: .ready,
-            windows: [
-                QuotaWindow(
-                    id: "d-ds",
-                    label: "DeepSeek",
-                    icon: .deepseek,
-                    remainingPercent: nil,
-                    resetsAt: nil,
-                    measuredAt: now,
-                    displayValue: "$14.80",
-                    explicitTone: .healthy,
-                    actionURL: DeepSeekProvider.usageURL
-                )
-            ],
-            measuredAt: now
-        )
+        for profile in DeepSeekProvider.Profile.allCases {
+            let amount = profile == .personal ? "14.80" : "82.50"
+            let data = Data(#"{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"\#(amount)"}]}"#.utf8)
+            store.deepseek[profile] = DeepSeekProvider.parse(data: data, now: now, profile: profile)
+        }
         store.lastRefreshAt = now
 
         let ok = writePreviews(store: store, now: now, outputDir: outputDir)
@@ -100,13 +85,14 @@ public enum LMonitorEntry {
         Task { @MainActor in
             async let agy = AntigravityProvider.fetch()
             async let cdx = CodexProvider.fetch()
-            async let ds = DeepSeekProvider.fetch()
+            async let ds = DeepSeekProvider.fetch(.personal)
+            async let work = DeepSeekProvider.fetch(.work)
 
-            let (a, cx, dsSnap) = await (agy, cdx, ds)
+            let (a, cx, dsSnap, workSnap) = await (agy, cdx, ds, work)
             let now = Date()
             store.antigravity = a
             store.codex = cx
-            store.deepseek = dsSnap
+            store.deepseek = [.personal: dsSnap, .work: workSnap]
             store.lastRefreshAt = now
 
             renderSucceeded = writePreviews(store: store, now: now, outputDir: outputDir)

@@ -941,8 +941,20 @@ enum ClaudeProvider {
 
 enum DeepSeekProvider {
     static let usageURL = URL(string: "https://platform.deepseek.com/usage")!
-    static let keychainService = "AskAIChat"
-    static let keychainAccount = "api-key-deepseek"
+    enum Profile: String, CaseIterable, Sendable {
+        case personal = "deepseek"
+        case work = "deepseek-work"
+
+        var title: String { self == .personal ? L10n.deepSeekPersonal : "DeepSeek Work" }
+        var service: String { self == .personal ? "AskAIChat" : "com.lh.contract-review-webui.llm.api-key" }
+
+        // Do not query a shared service without an exact account match.
+        var account: String { self == .personal ? "api-key-deepseek" : "api.deepseek.com" }
+
+        func snapshot() -> AIProviderSnapshot {
+            AIProviderSnapshot(id: rawValue, title: title, icon: .deepseek)
+        }
+    }
 
     struct BalanceResponse: Decodable {
         let is_available: Bool?
@@ -963,19 +975,19 @@ enum DeepSeekProvider {
     }
 
     private static let lock = NSLock()
-    private static var retryAfter: Date = .distantPast
-    private static var cachedKey: String? = nil
-    private static var deniedUntilManualReset: Bool = false
+    private static var retryAfter: [Profile: Date] = [:]
+    private static var cachedKeys: [Profile: String] = [:]
+    private static var deniedUntilManualReset: Set<Profile> = []
 
     static func resetKeychainDenial() {
         lock.withLock {
-            deniedUntilManualReset = false
-            cachedKey = nil
+            deniedUntilManualReset.removeAll()
+            cachedKeys.removeAll()
         }
     }
 
     /// Non-prompting Keychain metadata check to see whether the generic password item exists.
-    static func hasKeychainItem(service: String = keychainService, account: String = keychainAccount) -> Bool {
+    static func hasKeychainItem(service: String, account: String) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -987,7 +999,7 @@ enum DeepSeekProvider {
         return status == errSecSuccess
     }
 
-    static func readKeychainSecret(service: String = keychainService, account: String = keychainAccount) -> KeyResolution {
+    private static func readKeychainSecret(service: String, account: String) -> KeyResolution {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -1013,10 +1025,10 @@ enum DeepSeekProvider {
         }
     }
 
-    static func resolveAPIKey(reader: () -> KeyResolution = { readKeychainSecret() }) -> KeyResolution {
+    static func resolveAPIKey(profile: Profile = .personal, reader: () -> KeyResolution) -> KeyResolution {
         let cached: KeyResolution? = lock.withLock {
-            if let cachedKey { return .key(cachedKey) }
-            if deniedUntilManualReset { return .keychainDenied }
+            if let cachedKey = cachedKeys[profile] { return .key(cachedKey) }
+            if deniedUntilManualReset.contains(profile) { return .keychainDenied }
             return nil
         }
         if let cached { return cached }
@@ -1025,25 +1037,29 @@ enum DeepSeekProvider {
         lock.withLock {
             switch result {
             case .key(let k):
-                cachedKey = k
-                deniedUntilManualReset = false
+                cachedKeys[profile] = k
+                deniedUntilManualReset.remove(profile)
             case .keychainDenied:
-                deniedUntilManualReset = true
+                deniedUntilManualReset.insert(profile)
             case .missing:
-                cachedKey = nil
+                cachedKeys[profile] = nil
             }
         }
         return result
     }
 
-    static var isConfigured: Bool {
-        hasKeychainItem()
+    static func initialSnapshot(_ profile: Profile) -> AIProviderSnapshot {
+        var snap = profile.snapshot()
+        snap.availability = hasKeychainItem(service: profile.service, account: profile.account) ? .loading : .hidden
+        return snap
     }
 
-    static func fetch() async -> AIProviderSnapshot {
-        var snap = AIProviderSnapshot(id: "deepseek", title: "DeepSeek", icon: .deepseek)
+    static func fetch(_ profile: Profile) async -> AIProviderSnapshot {
+        var snap = profile.snapshot()
         let apiKey: String
-        switch resolveAPIKey() {
+        switch resolveAPIKey(profile: profile, reader: {
+            readKeychainSecret(service: profile.service, account: profile.account)
+        }) {
         case .missing:
             snap.availability = .hidden
             return snap
@@ -1055,7 +1071,7 @@ enum DeepSeekProvider {
         }
 
         let now = Date()
-        let blockedUntil = lock.withLock { retryAfter }
+        let blockedUntil = lock.withLock { retryAfter[profile] ?? .distantPast }
         if now < blockedUntil {
             snap.availability = .error(L10n.rateLimitedRetry)
             return snap
@@ -1083,12 +1099,12 @@ enum DeepSeekProvider {
             }
             if http.statusCode == 429 {
                 let wait = EgressProber.parseRetryAfter(http.value(forHTTPHeaderField: "Retry-After")) ?? 300.0
-                lock.withLock { retryAfter = Date().addingTimeInterval(max(60.0, wait)) }
+                lock.withLock { retryAfter[profile] = Date().addingTimeInterval(max(60.0, wait)) }
                 snap.availability = .error(L10n.rateLimitedRetry)
                 return snap
             }
             if http.statusCode == 401 || http.statusCode == 403 {
-                lock.withLock { cachedKey = nil }
+                lock.withLock { cachedKeys[profile] = nil }
                 snap.availability = .error(L10n.invalidKey)
                 return snap
             }
@@ -1096,7 +1112,7 @@ enum DeepSeekProvider {
                 snap.availability = .error(L10n.httpCode(http.statusCode))
                 return snap
             }
-            return parse(data: data, now: Date())
+            return parse(data: data, now: Date(), profile: profile)
         } catch {
             snap.availability = .error(L10n.noNetwork)
             return snap
@@ -1115,8 +1131,8 @@ enum DeepSeekProvider {
         return val
     }
 
-    static func parse(data: Data, now: Date) -> AIProviderSnapshot {
-        var snap = AIProviderSnapshot(id: "deepseek", title: "DeepSeek", icon: .deepseek)
+    static func parse(data: Data, now: Date, profile: Profile = .personal) -> AIProviderSnapshot {
+        var snap = profile.snapshot()
         guard let parsed = try? JSONDecoder().decode(BalanceResponse.self, from: data),
               let isAvailable = parsed.is_available,
               let infos = parsed.balance_infos, !infos.isEmpty else {
@@ -1146,7 +1162,7 @@ enum DeepSeekProvider {
         let tone: MetricTone = (!isAvailable || primary.total <= 0) ? .critical : .healthy
 
         let formatted = formatBalance(amount: primary.total, currency: primary.currency)
-        var tooltipParts = [L10n.deepSeekBalanceTitle(formatted)]
+        var tooltipParts = [L10n.deepSeekBalanceTitle(formatted, title: profile.title)]
         if let toppedUp = primary.toppedUp, let granted = primary.granted, (toppedUp > 0 || granted > 0) {
             let tStr = formatBalance(amount: toppedUp, currency: primary.currency)
             let gStr = formatBalance(amount: granted, currency: primary.currency)
@@ -1159,8 +1175,8 @@ enum DeepSeekProvider {
         snap.measuredAt = now
         snap.windows = [
             QuotaWindow(
-                id: "deepseek-balance",
-                label: "DeepSeek",
+                id: "\(profile.rawValue)-balance",
+                label: profile.title,
                 icon: .deepseek,
                 remainingPercent: nil,
                 resetsAt: nil,

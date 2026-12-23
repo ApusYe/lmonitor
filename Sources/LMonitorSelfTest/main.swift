@@ -278,6 +278,12 @@ if case .error = dsSnap6.availability {
 let hugeFormatted = DeepSeekProvider.formatBalance(amount: 1e18, currency: "USD")
 check(hugeFormatted.hasPrefix("$"), "huge balance formats without trapping (\(hugeFormatted))")
 
+let workSnap = DeepSeekProvider.parse(data: dsUSD, now: now, profile: .work)
+check(workSnap.id != dsSnap1.id && workSnap.windows.first?.id != dsSnap1.windows.first?.id, "distinct DeepSeek rows")
+checkEqual(workSnap.windows.first?.label, "DeepSeek Work", "work label")
+checkEqual(workSnap.windows.first?.displayValue, "$14.80", "work balance")
+check(workSnap.windows.first?.detailTooltip?.contains("DeepSeek Work") == true, "work tooltip")
+
 // 7b. DeepSeek Keychain key resolution caching & denial backoff
 DeepSeekProvider.resetKeychainDenial()
 var keychainCalls = 0
@@ -285,6 +291,7 @@ checkEqual(DeepSeekProvider.resolveAPIKey(reader: {
     keychainCalls += 1
     return .key("sk-test-cached")
 }), .key("sk-test-cached"), "deepseek resolves key from keychain reader")
+checkEqual(DeepSeekProvider.resolveAPIKey(profile: .work) { .keychainDenied }, .keychainDenied, "work does not reuse personal cache")
 checkEqual(DeepSeekProvider.resolveAPIKey(reader: {
     keychainCalls += 1
     return .key("sk-should-not-call")
@@ -297,6 +304,7 @@ checkEqual(DeepSeekProvider.resolveAPIKey(reader: {
     keychainCalls += 1
     return .keychainDenied
 }), .keychainDenied, "deepseek reports keychain denied")
+checkEqual(DeepSeekProvider.resolveAPIKey(profile: .work) { .key("work-test") }, .key("work-test"), "personal denial does not block work after reset")
 checkEqual(DeepSeekProvider.resolveAPIKey(reader: {
     keychainCalls += 1
     return .key("sk-should-not-prompt-again")

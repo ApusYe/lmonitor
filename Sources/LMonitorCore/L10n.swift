@@ -76,8 +76,10 @@ enum L10n {
     static var insecureTokenFile: String { t(zh: "请设置 chmod 600", en: "Fix chmod 600", ru: "Нужен chmod 600") }
     static var keychainDenied: String { t(zh: "钥匙串未授权", en: "Keychain denied", ru: "Нет доступа к связке") }
 
-    static func deepSeekBalanceTitle(_ formatted: String) -> String {
-        t(zh: "DeepSeek API 余额：\(formatted)", en: "DeepSeek API balance: \(formatted)", ru: "Баланс DeepSeek API: \(formatted)")
+    static var deepSeekPersonal: String { t(zh: "DeepSeek 个人", en: "DeepSeek Personal", ru: "DeepSeek Личный") }
+
+    static func deepSeekBalanceTitle(_ formatted: String, title: String) -> String {
+        t(zh: "\(title) API 余额：\(formatted)", en: "\(title) API balance: \(formatted)", ru: "Баланс \(title) API: \(formatted)")
     }
 
     static func deepSeekBalanceBreakdown(toppedUp: String, granted: String) -> String {

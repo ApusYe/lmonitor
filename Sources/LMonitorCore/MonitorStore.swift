@@ -15,12 +15,9 @@ final class MonitorStore: ObservableObject {
         icon: .openai,
         availability: CodexProvider.isInstalled ? .loading : .hidden
     )
-    @Published var deepseek: AIProviderSnapshot = AIProviderSnapshot(
-        id: "deepseek",
-        title: "DeepSeek",
-        icon: .deepseek,
-        availability: DeepSeekProvider.isConfigured ? .loading : .hidden
-    )
+    @Published var deepseek = Dictionary(uniqueKeysWithValues: DeepSeekProvider.Profile.allCases.map {
+        ($0, DeepSeekProvider.initialSnapshot($0))
+    })
     @Published var isRefreshing: Bool = false
     @Published var lastRefreshAt: Date? = nil
     @Published var isPopoverOpen: Bool = false
@@ -50,7 +47,8 @@ final class MonitorStore: ObservableObject {
     }
 
     var visibleProviders: [AIProviderSnapshot] {
-        [antigravity, codex, deepseek].filter(\.isVisible)
+        let balances = DeepSeekProvider.Profile.allCases.compactMap { deepseek[$0] }
+        return ([antigravity, codex] + balances).filter(\.isVisible)
     }
 
     func setHover(id: String, hovering: Bool) {
@@ -163,13 +161,15 @@ final class MonitorStore: ObservableObject {
             enum ProviderUpdate: Sendable {
                 case antigravity(AIProviderSnapshot)
                 case codex(AIProviderSnapshot)
-                case deepseek(AIProviderSnapshot)
+                case deepseek(DeepSeekProvider.Profile, AIProviderSnapshot)
             }
 
             await withTaskGroup(of: ProviderUpdate.self) { group in
                 group.addTask { .antigravity(await AntigravityProvider.fetch()) }
                 group.addTask { .codex(await CodexProvider.fetch()) }
-                group.addTask { .deepseek(await DeepSeekProvider.fetch()) }
+                for profile in DeepSeekProvider.Profile.allCases {
+                    group.addTask { .deepseek(profile, await DeepSeekProvider.fetch(profile)) }
+                }
 
                 for await update in group {
                     guard !Task.isCancelled else { break }
@@ -182,10 +182,10 @@ final class MonitorStore: ObservableObject {
                         if !Self.shouldPreserve(existing: self.codex, incoming: snap, force: force) {
                             self.codex = snap
                         }
-                    case .deepseek(let snap):
-                        if !Self.shouldPreserve(existing: self.deepseek, incoming: snap, force: force) {
-                            self.deepseek = snap
-                        }
+                    case .deepseek(let profile, let snap):
+                        if let existing = self.deepseek[profile],
+                           Self.shouldPreserve(existing: existing, incoming: snap, force: force) { continue }
+                        self.deepseek[profile] = snap
                     }
                     self.onStatusBarNeedsUpdate?()
                 }
