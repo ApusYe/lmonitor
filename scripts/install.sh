@@ -294,4 +294,4 @@ case "${CLAUDE_WIRE_STATUS:-}" in
     echo "      Chain ${CONFIG_DIR}/claude-statusline.sh inside your existing statusLine script to enable Claude limits."
     ;;
 esac
-echo "Optional DeepSeek balance: add DEEPSEEK_API_KEY to ${CONFIG_DIR}/tokens.env (chmod 600)."
+echo "DeepSeek Personal and Work balances use macOS Keychain. See README.md for both Service and Account pairs."

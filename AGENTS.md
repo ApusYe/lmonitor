@@ -36,7 +36,7 @@ launchctl print "gui/$(id -u)/local.lmonitor" | head -n 20
 - **User has a non-standard binary path** (for `codex` or `agy`):
   Add that directory to `BinaryLocator.searchDirectories` in `Sources/LMonitorCore/Providers.swift` and re-run `./scripts/install.sh --local`.
 - **DeepSeek API balance:**
-  Reads the generic password from macOS Keychain (`service: "AskAIChat"`, `account: "api-key-deepseek"`). Never read, echo, or log secrets. On first fetch after rebuild, authorize the Keychain prompt with **Always Allow** (or press `⌘R` in the popover to retry).
+  Personal and Work use separate macOS Keychain generic passwords. See the [Service and Account table](README.md#deepseek-api-balance-macos-keychain). Match both fields exactly; never fall back to another account, an environment variable or a file. Never read, echo, or log secrets during troubleshooting. Use `--render-demo` to check both rows with synthetic data. After a rebuild, macOS may prompt separately for each item. Press `⌘R` in the popover to retry after denial.
 
 ## 4. Customizing & Extending lmonitor
 

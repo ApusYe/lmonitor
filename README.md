@@ -44,7 +44,9 @@ Build locally from source (no Gatekeeper quarantine warning on Apple Silicon or 
 | Personal | `AskAIChat` | `api-key-deepseek` |
 | Work | `com.lh.contract-review-webui.llm.api-key` | `api.deepseek.com` |
 
-On first fetch after installation, click **Always Allow** on the macOS Keychain authorization prompt (if dismissed, open the popover and press `⌘R` to retry). The key is cached in memory for the running session and never written to disk or forwarded to child CLIs.
+Match both **Service** and **Account** exactly. `lmonitor` does not use `tokens.env` or environment variables for DeepSeek. Keys are cached only in memory and never forwarded to child CLIs.
+
+After installation or a rebuild, macOS may ask for permission separately for each item. Choose **Always Allow** for each account you want to monitor. If you dismissed a prompt or replaced a key, open the popover and press `⌘R` to reload both keys. This does not bypass rate limits.
 
 ## Controls & Polling
 
